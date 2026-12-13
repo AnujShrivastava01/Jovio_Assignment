@@ -1,4 +1,4 @@
-"""Offline fakes: a scripted LLM and a synthetic Adzuna, so the whole graph runs without keys."""
+"""Offline fakes: a scripted LLM and a synthetic jobs API, so the whole graph runs without keys."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
-from scout import adzuna, llm
+from scout import jobs, llm
 from scout.schemas import (
     BatchExtraction,
     BriefNarrative,
@@ -42,8 +42,8 @@ def make_postings(n: int, title: str = "Data Analyst", prefix: str = "p", curren
     return out
 
 
-class FakeAdzuna:
-    """Synthetic jobs API. `per_query` postings per call; `fail` raises JobsAPIError."""
+class FakeJobsAPI:
+    """Synthetic jobs API (stands in for JSearch/Adzuna). `per_query` postings per call; `fail` raises JobsAPIError."""
 
     def __init__(self, per_query: int = 60, fail: bool = False):
         self.per_query = per_query
@@ -53,7 +53,7 @@ class FakeAdzuna:
     def __call__(self, what, where="", country="us", max_days_old=30, pages=2):
         self.calls.append((what, where, country, max_days_old, pages))
         if self.fail:
-            raise adzuna.JobsAPIError("Adzuna request failed after 4 attempts (HTTP 429).")
+            raise jobs.JobsAPIError("Jobs API request failed after 4 attempts (HTTP 429).")
         slug = re.sub(r"\W+", "", what.lower())
         return self.per_query * 3, make_postings(self.per_query, title=what.title(), prefix=f"{slug}{where}{max_days_old}-")
 
@@ -122,8 +122,8 @@ def fake_structured(schema, messages, retries=2):
 
 @pytest.fixture
 def fakes(monkeypatch):
-    api = FakeAdzuna()
-    monkeypatch.setattr(adzuna, "search", api)
+    api = FakeJobsAPI()
+    monkeypatch.setattr(jobs, "search", api)
     monkeypatch.setattr(llm, "structured", fake_structured)
     monkeypatch.setattr(llm, "tool_model", lambda tools: FakeToolModel())
     return api
