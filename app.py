@@ -43,8 +43,35 @@ ss.setdefault("result", None)
 ss.setdefault("transcript", [])
 ss.setdefault("error", None)
 
+SAMPLES = Path(__file__).parent / "samples"
+
+
+def saved_runs() -> dict[str, Path]:
+    return {d.name: d for d in sorted(SAMPLES.iterdir()) if (d / "brief.json").exists()} if SAMPLES.exists() else {}
+
+
+def show_brief(brief: dict, markdown: str, key: str = "live"):
+    outlook = brief["hiring_outlook"]
+    colour = {"Favourable": "green", "Competitive": "orange", "Hard to fill": "red"}[outlook["rating"]]
+    st.markdown(f"### Hiring outlook: :{colour}[{outlook['rating']}]")
+    c1, c2, c3 = st.columns(3)
+    demand, comp = brief["market_stats"].get("demand", {}), brief["market_stats"].get("compensation", {})
+    c1.metric("Relevant postings", demand.get("relevant_postings", 0))
+    c2.metric(f"Median salary ({comp.get('currency', '')}/yr)", f"{comp['median']:,}" if comp.get("median") else "n/a")
+    c3.metric("Disclose pay", f"{comp.get('disclosure_share', 0):.0%}")
+    st.markdown(markdown)
+    d1, d2 = st.columns(2)
+    d1.download_button("Download brief.json", json.dumps(brief, indent=2, ensure_ascii=False),
+                       "brief.json", "application/json", key=f"dj-{key}")
+    d2.download_button("Download brief.md", markdown, "brief.md", "text/markdown", key=f"dm-{key}")
+    with st.expander("Raw JSON"):
+        st.json(brief)
+
+
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
+    mode = st.radio("Mode", ["New run", "View saved runs"], horizontal=True,
+                    help="Saved runs are briefs from earlier real runs (samples/). Viewing them uses no API credits.")
     st.header("Settings")
     user_id = st.text_input("User id (for remembered preferences)", value="default")
     review = st.checkbox("Let me approve the search plan before fetching", value=False)
@@ -62,6 +89,34 @@ with st.sidebar:
 
 st.title("🔎 Talent Market Scout")
 st.caption("Turns a hiring request into an evidence-backed market brief from live job postings.")
+
+
+if mode == "View saved runs":
+    runs = saved_runs()
+    if not runs:
+        st.info("No saved runs yet. Generate them with: python -m scout <role> <location> --save samples/<name>")
+        st.stop()
+    name = st.selectbox("Saved run", list(runs))
+    folder = runs[name]
+    brief = json.loads((folder / "brief.json").read_text(encoding="utf-8"))
+    transcript_file = folder / "transcript.json"
+    if transcript_file.exists():
+        transcript = json.loads(transcript_file.read_text(encoding="utf-8"))
+        req = next((t["value"] for t in transcript if t["event"] == "request"), {})
+        st.markdown(f"**Request:** {req.get('role', '')}" + (f", {req['location']}" if req.get("location") else ""))
+        pauses = [t for t in transcript if t["event"] in ("clarify", "review_plan")]
+        if pauses:
+            with st.expander("Human-in-the-loop: what the agent asked", expanded=True):
+                for t in pauses:
+                    if t["event"] == "clarify":
+                        for q, a in zip(t["asked"]["questions"], t["answer"]):
+                            st.markdown(f"**Q:** {q}  \n**A:** {a}")
+                    else:
+                        st.markdown(f"**Plan review:** {t['answer']}")
+        else:
+            st.caption("The request was clear, so the agent went straight through without pausing.")
+    show_brief(brief, (folder / "brief.md").read_text(encoding="utf-8"), key=name)
+    st.stop()
 
 
 def run(fn, *args):
@@ -128,22 +183,7 @@ elif result.interrupt and result.interrupt["type"] == "review_plan":
 
 # ---------------------------------------------------------------- final brief
 else:
-    brief = result.brief
-    outlook = brief["hiring_outlook"]
-    colour = {"Favourable": "green", "Competitive": "orange", "Hard to fill": "red"}[outlook["rating"]]
-    st.markdown(f"### Hiring outlook: :{colour}[{outlook['rating']}]")
-    c1, c2, c3 = st.columns(3)
-    demand, comp = brief["market_stats"].get("demand", {}), brief["market_stats"].get("compensation", {})
-    c1.metric("Relevant postings", demand.get("relevant_postings", 0))
-    c2.metric(f"Median salary ({comp.get('currency', '')}/yr)", f"{comp['median']:,}" if comp.get("median") else "n/a")
-    c3.metric("Disclose pay", f"{comp.get('disclosure_share', 0):.0%}")
-    st.markdown(result.markdown)
-    d1, d2 = st.columns(2)
-    d1.download_button("Download brief.json", json.dumps(brief, indent=2, ensure_ascii=False),
-                       "brief.json", "application/json")
-    d2.download_button("Download brief.md", result.markdown, "brief.md", "text/markdown")
-    with st.expander("Raw JSON"):
-        st.json(brief)
+    show_brief(result.brief, result.markdown)
 
 if ss.error:
     st.error(ss.error)
