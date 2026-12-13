@@ -96,3 +96,19 @@ def test_error_status_raises(monkeypatch):
     monkeypatch.setattr(jsearch, "http_get", lambda *a, **k: {"status": "ERROR", "error": "quota"})
     with pytest.raises(JobsAPIError):
         jsearch.search("data analyst")
+
+
+def test_v5_shape_with_cursor_is_followed(monkeypatch):
+    use_key(monkeypatch, "test-key")
+    calls = []
+
+    def fake_get(url, params, headers=None, **kw):
+        calls.append(dict(params))
+        if "cursor" not in params:
+            return {"status": "OK", "data": {"jobs": [RAW], "cursor": "next-1"}}
+        return {"status": "OK", "data": {"jobs": [{**RAW, "job_id": "xyz"}], "cursor": None}}
+
+    monkeypatch.setattr(jsearch, "http_get", fake_get)
+    _, posts = jsearch.search("data analyst", "Bangalore", "in", 30, pages=2)
+    assert [p["id"] for p in posts] == ["js-abc123", "js-xyz"]
+    assert len(calls) == 2 and calls[1]["cursor"] == "next-1"

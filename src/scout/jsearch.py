@@ -133,6 +133,22 @@ def normalise_posting(raw: dict, source_query: str) -> dict:
     }
 
 
+def _jobs_and_cursor(payload: dict) -> tuple[list[dict], str | None]:
+    """Pull the job list (and next-page cursor) out of a response.
+
+    Older JSearch versions return {"data": [jobs]}; v5 can return
+    {"data": {"jobs": [...], "cursor": "..."}}. Handle both.
+    """
+    data = payload.get("data")
+    if isinstance(data, list):
+        return data, payload.get("cursor")
+    if isinstance(data, dict):
+        for key in ("jobs", "results", "data", "items"):
+            if isinstance(data.get(key), list):
+                return data[key], data.get("cursor") or data.get("next_cursor")
+    return [], None
+
+
 def search(what: str, where: str = "", country: str = "us", max_days_old: int = 30,
            pages: int = 2) -> tuple[int | None, list[dict]]:
     """Return (None, normalised postings). JSearch doesn't report a total count."""
@@ -142,15 +158,22 @@ def search(what: str, where: str = "", country: str = "us", max_days_old: int = 
     pages = max(1, min(int(pages), settings.jsearch_max_pages))
     query_text = f"{what} in {where}" if where else what
     label = f"{what!r} in {where or 'all of ' + country.upper()} (last {max_days_old}d)"
-    params = {
-        "query": query_text,
-        "page": 1,
-        "num_pages": pages,
-        "country": country,
-        "date_posted": date_window(max_days_old),
-    }
     headers = {"X-RapidAPI-Key": settings.jsearch_api_key, "X-RapidAPI-Host": HOST}
-    data = http_get(URL, params, headers=headers, name="JSearch")
-    if str(data.get("status", "OK")).upper() != "OK":
-        raise JobsAPIError(f"JSearch returned an error: {str(data.get('error') or data)[:200]}")
-    return None, [normalise_posting(r, label) for r in (data.get("data") or [])]
+    base = {"query": query_text, "country": country, "date_posted": date_window(max_days_old)}
+
+    # First call asks for all pages at once (num_pages). If the API pages with a
+    # cursor instead and returned less, follow the cursor for the remaining pages.
+    raw_jobs: list[dict] = []
+    params = {**base, "page": 1, "num_pages": pages}
+    used = 0
+    while used < pages:
+        payload = http_get(URL, params, headers=headers, name="JSearch")
+        if str(payload.get("status", "OK")).upper() != "OK":
+            raise JobsAPIError(f"JSearch returned an error: {str(payload.get('error') or payload)[:200]}")
+        jobs, cursor = _jobs_and_cursor(payload)
+        raw_jobs.extend(jobs)
+        used += max(1, -(-len(jobs) // RESULTS_PER_PAGE)) if used == 0 else 1
+        if not cursor or not jobs or len(raw_jobs) >= pages * RESULTS_PER_PAGE:
+            break
+        params = {**base, "cursor": cursor, "num_pages": 1}
+    return None, [normalise_posting(r, label) for r in raw_jobs]
