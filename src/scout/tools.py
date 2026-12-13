@@ -13,7 +13,7 @@ import json
 
 from langchain_core.tools import tool
 
-from . import adzuna
+from . import jobs
 
 
 @tool(response_format="content_and_artifact")
@@ -24,18 +24,18 @@ def search_jobs(
     max_days_old: int = 30,
     pages: int = 2,
 ) -> tuple[str, list[dict]]:
-    """Search live job postings on Adzuna.
+    """Search live job postings.
 
     Args:
         what: Job title or keywords, e.g. "data analyst". Use one title variant per call.
         where: City or region, e.g. "Bangalore" or "Texas". Empty string searches the whole country.
-        country: Two-letter Adzuna country code (us, gb, in, ca, au, de, fr, nl, sg, ...).
+        country: Two-letter country code (us, gb, in, ca, au, de, fr, nl, sg, ...).
         max_days_old: Only return postings newer than this many days.
-        pages: Pages of 50 results to fetch (1-4). Use more pages for common roles.
+        pages: Pages of results to fetch (1-4). Each page uses API quota; 1-2 is usually enough.
     """
     try:
-        total, postings = adzuna.search(what, where, country, max_days_old, pages)
-    except adzuna.JobsAPIError as e:
+        total, postings = jobs.search(what, where, country, max_days_old, pages)
+    except jobs.JobsAPIError as e:
         return json.dumps({"error": str(e), "returned": 0}), []
 
     titles: dict[str, int] = {}

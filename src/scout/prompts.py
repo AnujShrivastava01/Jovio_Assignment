@@ -43,8 +43,10 @@ FETCH_SYSTEM = """You gather live job postings for a market brief using the `sea
 Follow the search plan:
 - Call `search_jobs` once per title variant (you may issue several calls in one turn).
 - Use the plan's location as `where` (empty string = whole country) and its country code.
-- Use pages=2 for common titles; pages=3-4 if the plan's target is large and the first \
-results look plentiful; pages=1 for very niche titles.
+- Each page costs API quota. Use pages=2 for common titles and pages=1 for niche ones; \
+only go higher if the plan's target is large and the first results look plentiful.
+- Cover the 2-4 most important title variants; you don't have to search every variant if \
+they overlap heavily.
 - If a call returns an error, do not retry it more than once.
 - Stop calling tools once the plan is covered or totals are clearly exhausted, then reply \
 with one short sentence summarising what you fetched. Never invent postings."""

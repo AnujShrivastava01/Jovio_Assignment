@@ -20,7 +20,7 @@ from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.store.base import BaseStore
 from langgraph.types import Send, interrupt
 
-from . import adzuna, analysis, llm, prompts
+from . import analysis, jobs, llm, prompts
 from .config import settings
 from .memory import load_prefs, save_prefs
 from .render import to_markdown
@@ -128,7 +128,7 @@ def assess_request(state: ScoutState) -> dict:
 
 
 def _apply_assessment(req: dict, a: ClarityAssessment) -> dict:
-    country = adzuna.normalise_country(a.country_code)
+    country = jobs.supported_country(a.country_code)
     return {
         **req,
         "role": a.interpreted_role or req["original_role"],
@@ -136,8 +136,8 @@ def _apply_assessment(req: dict, a: ClarityAssessment) -> dict:
         "country_code": country,
         "seniority": req.get("seniority") or a.seniority,
         "work_mode": req.get("work_mode") or a.work_mode,
-        "currency": req.get("currency") or adzuna.COUNTRY_CURRENCY.get(country, "USD"),
-        "market_currency": adzuna.COUNTRY_CURRENCY.get(country, "USD"),
+        "currency": req.get("currency") or jobs.COUNTRY_CURRENCY.get(country, "USD"),
+        "market_currency": jobs.COUNTRY_CURRENCY.get(country, "USD"),
     }
 
 
@@ -222,7 +222,7 @@ def review_plan(state: ScoutState) -> dict:
     if isinstance(decision.get("location"), str):
         edits["location"] = decision["location"].strip()
     if decision.get("country_code"):
-        edits["country_code"] = adzuna.normalise_country(decision["country_code"])
+        edits["country_code"] = jobs.supported_country(decision["country_code"])
     if decision.get("max_days_old") is not None:
         edits["max_days_old"] = _clamp(decision["max_days_old"], 1, 90)
     if decision.get("target_postings") is not None:
@@ -302,11 +302,11 @@ def collect_postings(state: ScoutState) -> dict:
         warnings.append("The model made no tool calls on this attempt; ran the search plan directly.")
         for title in plan["title_variants"]:
             try:
-                t, posts = adzuna.search(title, plan["location"], plan["country_code"], plan["max_days_old"], 2)
-                total = max(total, t)
+                t, posts = jobs.search(title, plan["location"], plan["country_code"], plan["max_days_old"], 1)
+                total = max(total, t or 0)
                 new.extend(posts)
                 searches.append(f"{title!r} in {plan['location'] or 'whole country'} (direct): {len(posts)} returned")
-            except adzuna.JobsAPIError as e:
+            except jobs.JobsAPIError as e:
                 errors.append(str(e))
     if errors:
         warnings.append("Jobs API errors: " + "; ".join(sorted(set(errors)))[:400])
@@ -535,6 +535,7 @@ def write_brief(state: ScoutState, *, store: BaseStore) -> dict:
 
     all_warnings = list(dict.fromkeys(state.get("warnings", []) + warnings))
     notes = RunNotes(
+        data_source={"jsearch": "JSearch (Google for Jobs)", "adzuna": "Adzuna"}[jobs.provider_name()],
         questions_asked=[QA(**qa) for qa in state.get("qa_log", [])],
         search_plan={k: state["plan"].get(k) for k in ("title_variants", "location", "country_code",
                                                        "max_days_old", "target_postings")} if state.get("plan") else None,

@@ -53,7 +53,7 @@ class ClarityAssessment(BaseModel):
         description="Searchable location (city or region). Empty string means whole country."
     )
     country_code: str = Field(
-        description="Two-letter Adzuna country code, e.g. us, gb, in, ca, au, de."
+        description="Two-letter ISO country code, e.g. us, gb, in, ca, au, de."
     )
     seniority: Optional[str] = None
     work_mode: Optional[str] = None
@@ -148,6 +148,7 @@ class QA(BaseModel):
 
 
 class RunNotes(BaseModel):
+    data_source: str = ""
     questions_asked: list[QA]
     search_plan: Optional[dict] = None
     searches: list[str]

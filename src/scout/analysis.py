@@ -31,7 +31,7 @@ def _repost_key(p: dict) -> tuple:
 
 
 def dedupe(new: Iterable[dict], existing: dict[str, dict] | None = None) -> tuple[dict[str, dict], int]:
-    """Merge postings by Adzuna id, then by a repost key to drop syndicated duplicates.
+    """Merge postings by job id, then by a repost key to drop syndicated duplicates.
 
     Returns (merged dict, number of duplicates dropped).
     """
@@ -104,6 +104,8 @@ def posting_salary(p: dict, currency: str) -> tuple[float | None, str | None]:
     """Annual midpoint for an employer-disclosed salary, else (None, reason)."""
     if p.get("salary_is_predicted"):
         return None, "predicted"
+    if p.get("salary_currency") and p["salary_currency"].upper() != currency:
+        return None, "other_currency"
     lo, hi = p.get("salary_min"), p.get("salary_max")
     if not lo and not hi:
         return None, "missing"
@@ -250,7 +252,7 @@ def compute_stats(
 
     demand = {
         "relevant_postings": n,
-        "total_matches_reported_by_adzuna": total_reported,
+        "total_matches_reported": total_reported,
         "posted_last_7_days": last7,
         "posted_last_14_days": last14,
         "median_age_days": round(percentile(ages, 0.5), 1) if ages else None,
@@ -265,7 +267,7 @@ def compute_stats(
     facts.append({
         "id": "demand_volume", "dimension": "demand",
         "value": f"{n} relevant postings analysed"
-                 + (f"; Adzuna reports {total_reported} total matches for the main search" if total_reported else ""),
+                 + (f"; the jobs API reports {total_reported} total matches for the main search" if total_reported else ""),
         "posting_count": n, "confidence": confidence(n),
     })
     if ages:
@@ -302,13 +304,17 @@ def compute_stats(
     salaries: list[float] = []
     periods: Counter = Counter()
     reasons: Counter = Counter()
+    from_text = 0
     for p in postings:
         val, tag = posting_salary(p, currency)
         if val is None:
             reasons[tag] += 1
         else:
             salaries.append(val)
-            periods[tag] += 1
+            # If the API told us the pay period, it was already converted to yearly.
+            stated = (p.get("salary_period") or "").lower()
+            periods[{"hour": "hourly", "day": "daily", "week": "weekly", "month": "monthly"}.get(stated, tag)] += 1
+            from_text += bool(p.get("salary_from_text"))
     disclosed = len(salaries)
     comp: dict = {
         "currency": currency, "period": "annual",
@@ -317,15 +323,19 @@ def compute_stats(
         "excluded": dict(reasons),
         "period_conversions": {k: v for k, v in periods.items() if k != "annual"},
     }
-    if periods.get("hourly") or periods.get("daily") or periods.get("monthly"):
+    if from_text:
+        assumptions.append(f"Read {from_text} salaries from the job description text because the structured salary field was empty.")
+    if any(periods.get(k) for k in ("hourly", "daily", "weekly", "monthly")):
         assumptions.append(
             f"Converted non-annual salaries to annual ({dict(comp['period_conversions'])}) using "
-            f"{HOURS_PER_YEAR} hours or {DAYS_PER_YEAR} days or 12 months per year; period inferred "
-            "from wording and magnitude."
+            f"{HOURS_PER_YEAR} hours, {DAYS_PER_YEAR} days, 52 weeks or 12 months per year; where the "
+            "period wasn't stated it was inferred from wording and size."
         )
+    if reasons.get("other_currency"):
+        assumptions.append(f"Excluded {reasons['other_currency']} salaries quoted in a currency other than {currency}.")
     if reasons.get("predicted"):
         assumptions.append(
-            f"Excluded {reasons['predicted']} salaries that Adzuna estimated itself (not employer-disclosed)."
+            f"Excluded {reasons['predicted']} salaries that the jobs API estimated itself (not employer-disclosed)."
         )
     if disclosed:
         med = percentile(salaries, 0.5)

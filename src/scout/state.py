@@ -32,9 +32,9 @@ class ScoutState(TypedDict, total=False):
     # ---- tool calling (fetch_agent, tools, collect_postings) -----------
     messages: Annotated[list[AnyMessage], add_messages]  # LLM <-> tool turns, reset per attempt
     tool_rounds: int              # LLM turns in the current attempt (caps the loop)
-    postings: dict[str, dict]     # deduplicated postings keyed by Adzuna id (merged across attempts)
+    postings: dict[str, dict]     # deduplicated postings keyed by job id (merged across attempts)
     relevant_count: int           # postings whose title matches the plan
-    total_reported: int           # largest "total matches" Adzuna reported for a query
+    total_reported: int           # largest "total matches" the jobs API reported (Adzuna only)
     searches: Annotated[list[str], operator.add]  # every query executed, for run notes
 
     # ---- analysis (analyse_batch via Send, merge_analysis) -------------

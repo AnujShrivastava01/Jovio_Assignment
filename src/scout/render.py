@@ -12,7 +12,7 @@ def to_markdown(b: dict) -> str:
     stats = b.get("market_stats", {})
     lines = [
         f"# Talent Market Brief: {b['role']} — {b['location']}",
-        f"_Generated {b['generated_at']} from live Adzuna postings._",
+        f"_Generated {b['generated_at']} from live job postings ({b['run_notes'].get('data_source') or 'jobs API'})._",
         "",
         "## Summary",
         b["summary"],
@@ -45,8 +45,8 @@ def to_markdown(b: dict) -> str:
     if demand:
         lines += ["", "## Market data", "### Demand"]
         lines.append(f"- Relevant postings analysed: {demand.get('relevant_postings')}")
-        if demand.get("total_matches_reported_by_adzuna"):
-            lines.append(f"- Total matches reported by Adzuna (main query): {demand['total_matches_reported_by_adzuna']}")
+        if demand.get("total_matches_reported"):
+            lines.append(f"- Total matches reported by the jobs API (main query): {demand['total_matches_reported']}")
         lines.append(f"- Posted in last 7 / 14 days: {demand.get('posted_last_7_days')} / {demand.get('posted_last_14_days')}")
         if demand.get("top_employers"):
             lines.append("- Top employers: " + ", ".join(f"{e['company']} ({e['postings']})" for e in demand["top_employers"][:6]))
