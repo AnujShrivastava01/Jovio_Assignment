@@ -65,6 +65,29 @@ def title_matches(title: str, phrases: list[str], exclude: list[str]) -> bool:
     return False
 
 
+_REQ_HEADING = re.compile(
+    r"(requirements|qualifications|skills|what you('|’)ll need|what we('|’)re looking for|"
+    r"must have|you have|who you are|experience required|technical skills|key skills)",
+    re.I,
+)
+
+
+def excerpt(description: str, limit: int) -> str:
+    """The part of a description most likely to list skills, within `limit` chars.
+
+    Long descriptions often open with company boilerplate, so if there's a
+    requirements-style heading we send a short opening plus that section.
+    """
+    text = description or ""
+    if len(text) <= limit:
+        return text
+    m = _REQ_HEADING.search(text, 150)
+    if not m:
+        return text[:limit]
+    head = text[:200].rsplit(" ", 1)[0]
+    return head + " ... " + text[m.start(): m.start() + limit - len(head) - 5]
+
+
 def relevant_postings(postings: dict[str, dict], plan: dict) -> list[dict]:
     phrases = list(plan.get("title_variants", [])) + list(plan.get("broader_titles", []))
     exclude = plan.get("exclude_keywords", [])

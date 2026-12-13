@@ -47,7 +47,8 @@ Follow the search plan:
 only go higher if the plan's target is large and the first results look plentiful.
 - Cover the 2-4 most important title variants; you don't have to search every variant if \
 they overlap heavily.
-- If a call returns an error, do not retry it more than once.
+- Never repeat a search you already ran with the same arguments; it returns the same results. \
+You may retry once if a call returned 0 results or an error.
 - Stop calling tools once the plan is covered or totals are clearly exhausted, then reply \
 with one short sentence summarising what you fetched. Never invent postings."""
 

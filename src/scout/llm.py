@@ -26,14 +26,19 @@ class LLMError(RuntimeError):
     pass
 
 
-@lru_cache(maxsize=4)
-def _chat_model(model: str) -> BaseChatModel:
-    kwargs = {"max_tokens": 16000, "timeout": 180, "max_retries": 3}
+@lru_cache(maxsize=8)
+def _chat_model(model: str, effort: str | None = None) -> BaseChatModel:
+    kwargs = {"max_tokens": 16000, "timeout": 300, "max_retries": 2}
+    if settings.llm_provider == "anthropic":
+        # Stream responses so long outputs don't hit the HTTP timeout.
+        kwargs["streaming"] = True
+        if effort:
+            kwargs["reasoning_effort"] = effort  # low = less thinking, faster and cheaper
     return init_chat_model(model, model_provider=settings.llm_provider, **kwargs)
 
 
-def _structured_runnable(model: str, schema: type[BaseModel]):
-    llm = _chat_model(model)
+def _structured_runnable(model: str, schema: type[BaseModel], effort: str | None = None):
+    llm = _chat_model(model, effort)
     # Anthropic: use the native structured-output feature rather than forced tool
     # calling (forced tool_choice is rejected by the newest Claude models).
     if settings.llm_provider == "anthropic":
@@ -41,8 +46,12 @@ def _structured_runnable(model: str, schema: type[BaseModel]):
     return llm.with_structured_output(schema)
 
 
-def structured(schema: type[T], messages: list[BaseMessage], retries: int = 2) -> T:
+def structured(schema: type[T], messages: list[BaseMessage], retries: int = 2,
+               effort: str | None = None) -> T:
     """Invoke the model constrained to `schema`.
+
+    `effort` ("low", "medium", "high") sets how much the model reasons first;
+    simple extraction uses "low".
 
     Retries on malformed / invalid output (feeding the validation error back to
     the model), then falls back to LLM_FALLBACK_MODEL if one is configured.
@@ -55,7 +64,7 @@ def structured(schema: type[T], messages: list[BaseMessage], retries: int = 2) -
         convo = list(messages)
         for attempt in range(retries + 1):
             try:
-                result = _structured_runnable(model, schema).invoke(convo)
+                result = _structured_runnable(model, schema, effort).invoke(convo)
                 if isinstance(result, dict):  # some providers return dicts
                     result = schema.model_validate(result)
                 if result is None:

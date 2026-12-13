@@ -77,7 +77,7 @@ class FakeToolModel:
         ])
 
 
-def fake_structured(schema, messages, retries=2):
+def fake_structured(schema, messages, retries=2, effort=None):
     text = "\n".join(str(m.content) for m in messages)
     if schema is ClarityAssessment:
         req = json.loads(text.split("Hiring request:\n", 1)[1])
@@ -122,6 +122,8 @@ def fake_structured(schema, messages, retries=2):
 
 @pytest.fixture
 def fakes(monkeypatch):
+    from scout import tools
+    tools._CACHE.clear()
     api = FakeJobsAPI()
     monkeypatch.setattr(jobs, "search", api)
     monkeypatch.setattr(llm, "structured", fake_structured)

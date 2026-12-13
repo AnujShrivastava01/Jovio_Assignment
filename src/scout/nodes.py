@@ -342,7 +342,7 @@ def route_after_collect(state: ScoutState):
         Send("analyse_batch", BatchInput(
             batch_id=i // size, role=role,
             postings=[{"id": p["id"], "title": p["title"], "company": p["company"],
-                       "description": p["description"][: settings.description_chars]}
+                       "description": analysis.excerpt(p["description"], settings.description_chars)}
                       for p in relevant[i: i + size]],
         ))
         for i in range(0, len(relevant), size)
@@ -381,18 +381,25 @@ def broaden_search(state: ScoutState) -> dict:
 def analyse_batch(payload: BatchInput) -> dict:
     """Extract skills/relevance/seniority for one batch of postings."""
     posts = payload["postings"]
-    ids = {p["id"] for p in posts}
+    # Real job ids can be ~200 random characters, which models sometimes copy back
+    # wrong. Give the model short ids (p1, p2, ...) and map them back here.
+    alias = {f"p{i + 1}": p["id"] for i, p in enumerate(posts)}
+    ids = set(alias.values())
     text = "\n\n".join(
-        f"[posting_id={p['id']}]\nTitle: {p['title']}\nCompany: {p['company']}\nDescription: {p['description']}"
-        for p in posts
+        f"[posting_id={short}]\nTitle: {p['title']}\nCompany: {p['company']}\nDescription: {p['description']}"
+        for short, p in zip(alias, posts)
     )
     error = None
     try:
         out = llm.structured(BatchExtraction, [
             SystemMessage(prompts.EXTRACT_SYSTEM),
             HumanMessage(f"Target role: {payload['role']}\n\nPostings ({len(posts)}):\n\n{text}"),
-        ])
-        extractions = [e.model_dump() for e in out.postings if e.posting_id in ids]
+        ], effort="low")  # repetitive extraction; deep reasoning only slows it down
+        extractions = []
+        for e in out.postings:
+            real = alias.get(e.posting_id.strip())
+            if real:
+                extractions.append({**e.model_dump(), "posting_id": real})
     except llm.LLMError as e:
         error = str(e)
         extractions = []

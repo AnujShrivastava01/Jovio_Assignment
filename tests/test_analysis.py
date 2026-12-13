@@ -50,6 +50,13 @@ def test_confidence_thresholds():
     assert analysis.confidence(5) == "Low"
 
 
+def test_excerpt_jumps_to_requirements():
+    desc = "About us. " * 60 + "Requirements: SQL, Python, Power BI. " + "Benefits. " * 50
+    out = analysis.excerpt(desc, 300)
+    assert len(out) <= 300 and "Requirements: SQL, Python" in out
+    assert analysis.excerpt("short text", 300) == "short text"
+
+
 def test_percentile():
     assert analysis.percentile([1, 2, 3, 4, 5], 0.5) == 3
     assert analysis.percentile([10, 20], 0.25) == 12.5

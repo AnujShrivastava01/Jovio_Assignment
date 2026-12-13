@@ -70,10 +70,10 @@ def test_large_volume_is_batched(fakes, monkeypatch):
     seen_batches = []
     real = llm.structured
 
-    def spy(schema, messages, retries=2):
+    def spy(schema, messages, retries=2, effort=None):
         if schema.__name__ == "BatchExtraction":
             seen_batches.append(1)
-        return real(schema, messages, retries)
+        return real(schema, messages, retries, effort)
 
     monkeypatch.setattr(llm, "structured", spy)
     g = build_graph()
@@ -86,10 +86,10 @@ def test_large_volume_is_batched(fakes, monkeypatch):
 def test_failed_batch_is_reported_not_fatal(fakes, monkeypatch):
     real = llm.structured
 
-    def flaky(schema, messages, retries=2):
+    def flaky(schema, messages, retries=2, effort=None):
         if schema.__name__ == "BatchExtraction":
             raise llm.LLMError("malformed output")
-        return real(schema, messages, retries)
+        return real(schema, messages, retries, effort)
 
     monkeypatch.setattr(llm, "structured", flaky)
     r = runner.start(build_graph(), {"role": "Data Analyst", "location": "Bangalore"})
@@ -113,3 +113,30 @@ def test_currency_preference_is_remembered(fakes):
     runner.start(g, {"role": "Data Analyst", "location": "Bangalore", "currency": "INR"}, user_id="csm1")
     r = runner.start(g, {"role": "Data Analyst", "location": "Bangalore"}, user_id="csm1")
     assert any("saved currency preference: INR" in a for a in r.brief["run_notes"]["assumptions"])
+
+
+def test_repeated_search_uses_cache(fakes):
+    from scout.tools import search_jobs
+    args = {"what": "Data Analyst", "where": "Pune", "country": "in", "max_days_old": 30, "pages": 1}
+    search_jobs.invoke(args)
+    second = search_jobs.invoke(args)
+    assert len(fakes.calls) == 1  # second call didn't hit the API
+    assert "Already searched" in second
+
+
+def test_batch_uses_short_ids_and_maps_back(fakes, monkeypatch):
+    from scout import nodes
+    seen = {}
+    real = llm.structured
+
+    def spy(schema, messages, retries=2, effort=None):
+        seen["text"] = messages[-1].content
+        return real(schema, messages, retries, effort)
+
+    monkeypatch.setattr(llm, "structured", spy)
+    long_id = "js-" + "x" * 200
+    out = nodes.analyse_batch({"batch_id": 0, "role": "Data Analyst", "postings": [
+        {"id": long_id, "title": "Data Analyst", "company": "A", "description": "SQL"}]})
+    res = out["batch_results"][0]
+    assert "[posting_id=p1]" in seen["text"] and long_id not in seen["text"]
+    assert res["missing"] == 0 and res["extractions"][0]["posting_id"] == long_id

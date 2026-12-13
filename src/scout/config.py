@@ -36,7 +36,7 @@ class Settings:
     max_tool_rounds: int = 4  # LLM <-> tool turns per fetch attempt
 
     # Analysis
-    batch_size: int = field(default_factory=lambda: _int("BATCH_SIZE", 40))
+    batch_size: int = field(default_factory=lambda: _int("BATCH_SIZE", 20))
     max_postings: int = field(default_factory=lambda: _int("MAX_POSTINGS", 400))
     description_chars: int = 1000  # per posting, sent to the LLM
 

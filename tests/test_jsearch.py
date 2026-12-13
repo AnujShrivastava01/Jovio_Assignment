@@ -49,6 +49,12 @@ def test_structured_salary_is_annualised_by_period():
     assert p["location"].endswith("(remote)")
 
 
+def test_salary_string_field_is_used():
+    raw = {**RAW, "job_description": "No pay info here.", "job_salary_string": "$45K–$60K a year"}
+    p = jsearch.normalise_posting(raw, "q")
+    assert (p["salary_min"], p["salary_max"], p["salary_currency"]) == (45000, 60000, "USD")
+
+
 @pytest.mark.parametrize("text,expected", [
     ("Pay: $45 - $55 per hour", (45, 55, "USD", "HOUR")),
     ("£40k – £50k a year", (40000, 50000, "GBP", "YEAR")),

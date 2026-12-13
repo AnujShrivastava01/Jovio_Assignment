@@ -15,6 +15,11 @@ from langchain_core.tools import tool
 
 from . import jobs
 
+# Same search twice in one process gives the same results, so reuse them
+# instead of spending API quota again. Empty results aren't cached, because
+# the API sometimes returns nothing on the first try.
+_CACHE: dict[tuple, tuple[int | None, list[dict]]] = {}
+
 
 @tool(response_format="content_and_artifact")
 def search_jobs(
@@ -33,10 +38,17 @@ def search_jobs(
         max_days_old: Only return postings newer than this many days.
         pages: Pages of results to fetch (1-4). Each page uses API quota; 1-2 is usually enough.
     """
-    try:
-        total, postings = jobs.search(what, where, country, max_days_old, pages)
-    except jobs.JobsAPIError as e:
-        return json.dumps({"error": str(e), "returned": 0}), []
+    key = (jobs.provider_name(), what.strip().lower(), where.strip().lower(), country.lower(), max_days_old, pages)
+    cached = key in _CACHE
+    if cached:
+        total, postings = _CACHE[key]
+    else:
+        try:
+            total, postings = jobs.search(what, where, country, max_days_old, pages)
+        except jobs.JobsAPIError as e:
+            return json.dumps({"error": str(e), "returned": 0}), []
+        if postings:
+            _CACHE[key] = (total, postings)
 
     titles: dict[str, int] = {}
     for p in postings:
@@ -47,6 +59,8 @@ def search_jobs(
         "returned": len(postings),
         "sample_titles": sorted(titles, key=titles.get, reverse=True)[:10],
     }
+    if cached:
+        summary["note"] = "Already searched; these are the same results. Don't repeat this search."
     return json.dumps(summary), postings
 
 
