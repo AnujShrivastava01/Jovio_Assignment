@@ -15,4 +15,4 @@ python -m scout "Data Analyst" "Bangalore" --save samples/01_clear_data_analyst_
 python -m scout "Engineer" "Texas" --save samples/02_ambiguous_engineer_texas
 ```
 
-Results change day to day because the postings are live.
+Results change day to day because the postings are live. With the default JSearch provider, each run uses about 6-15 of the free 200 monthly requests.

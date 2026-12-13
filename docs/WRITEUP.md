@@ -27,7 +27,10 @@ skip), `route_after_fetch_agent` (more tool calls or done, capped at 4 LLM turns
 `route_after_collect` (broaden, fan out with `Send`, or go straight to merge if nothing was found).
 
 **Tool calling.** `search_jobs` is a LangChain `@tool` bound to the model in `fetch_agent`; a
-`ToolNode` executes the calls. The model chooses titles, pages and parallel calls. The tool uses
+`ToolNode` executes the calls. Behind the tool, `jobs.py` picks a provider: JSearch by default
+(Google for Jobs data, free 200 requests/month), or Adzuna. I started on Adzuna, but new accounts
+now get only 25 calls without a card, so I added JSearch behind the same posting format. Nothing
+else in the graph changed. The model chooses titles, pages and parallel calls. The tool uses
 `content_and_artifact`: the model reads a short summary (counts, sample titles), while the full
 postings ride along as the ToolMessage artifact. That keeps 200+ descriptions out of the tool
 loop's context. If the model makes no tool calls at all, `collect_postings` runs the plan directly
@@ -70,17 +73,20 @@ API call.
 
 ## Failure modes (honest)
 
-* **The outlook is a judgement on demand-side data only.** Adzuna has no candidate-supply data, so
+* **The outlook is a judgement on demand-side data only.** Job APIs have no candidate-supply data, so
   "Hard to fill" vs "Competitive" is inferred from volume, employer count, freshness and seniority
   mix. Two runs on borderline markets can disagree.
-* **Salary coverage is thin in some markets.** Excluding Adzuna's estimated salaries is correct but
-  leaves few data points in, for example, India. The band is omitted below 5 disclosed salaries.
+* **Salary coverage is thin in some markets.** JSearch often leaves salary fields empty, so I parse
+  ranges stated in the description ("8–12 LPA", "$45–55/hour"); estimated salaries are excluded.
+  That still leaves few data points in, for example, India. The band is omitted below 5 disclosed salaries.
   Period detection (hourly vs monthly) uses wording and magnitude heuristics and can misread odd
   values such as stipends.
 * **Title-first relevance misses unusual titles** ("SDE II", "Member of Technical Staff") unless the
   plan includes them; and it can't fully catch staffing agencies posting generic titles.
-* **Skill shares are lower bounds**: Adzuna truncates descriptions, so skills listed late in a
-  posting are never seen.
+* **Skill shares are lower bounds**: the LLM reads only the first 1,000 characters of each
+  posting (qualifications first), so skills listed late are missed.
+* **Free-tier sample size**: each JSearch page costs one of 200 monthly requests, so a run sees
+  roughly 40–80 postings. Volume is a sample, not a market-wide count.
 * **No FX conversion**: figures stay in the market currency, with a note.
 * The assessment LLM may occasionally ask a question that wasn't strictly needed (for example a
   large state when the user meant the whole state). Over-asking is cheaper than a wrong brief, but

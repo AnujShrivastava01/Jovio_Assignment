@@ -5,7 +5,8 @@ A human-in-the-loop agent built with **LangGraph** and **LangChain** that turns 
 what they pay, which skills employers want, and how hard the role will be to hire.
 
 It asks clarifying questions when a request is ambiguous ("Engineer, Texas"), gathers live postings
-from the **Adzuna** jobs API through LLM tool calling, broadens the search when results are thin,
+from a jobs API (**JSearch** by default, which pulls from Google for Jobs; **Adzuna** is also
+supported) through LLM tool calling, broadens the search when results are thin,
 analyses postings in parallel batches, and writes a structured brief as **JSON + Markdown**. Every
 number in the brief is computed in code from the fetched postings.
 
@@ -17,7 +18,7 @@ number in the brief is computed in code from the fetched postings.
 | Clarifying pause with `interrupt()` and `Command(resume=...)` | `ask_user` in [`nodes.py`](src/scout/nodes.py), [`runner.py`](src/scout/runner.py) |
 | Checkpointer (`MemorySaver`) so a paused run resumes on the same thread | `build_graph()` |
 | Conditional edges: clarify or skip; enough postings or broaden | `route_after_assess`, `route_after_collect` |
-| Jobs API as a LangChain `@tool` bound to the model | [`tools.py`](src/scout/tools.py), `fetch_agent` + `ToolNode` |
+| Jobs API as a LangChain `@tool` bound to the model | [`tools.py`](src/scout/tools.py), `fetch_agent` + `ToolNode`; providers in [`jsearch.py`](src/scout/jsearch.py) and [`adzuna.py`](src/scout/adzuna.py) |
 | Brief produced through Pydantic models | [`schemas.py`](src/scout/schemas.py), `llm.structured()` |
 | **Extras:** web UI that handles both pauses | [`app.py`](app.py) (Streamlit) |
 | Second pause: approve or edit the search plan | `review_plan` node (`--review-plan`) |
@@ -50,11 +51,11 @@ graph TD
 ```
 
 1. **intake**: validates the request and applies saved preferences (such as currency) from the Store.
-2. **assess_request**: the LLM decides if the role family and location are specific enough, and normalises them (role, location, Adzuna country code).
+2. **assess_request**: the LLM decides if the role family and location are specific enough, and normalises them (role, location, two-letter country code).
 3. **ask_user**: `interrupt()` with 1–3 questions. After resume, the graph goes *back* to `assess_request`, so a vague answer can get one follow-up. After 2 rounds the agent proceeds on stated assumptions.
 4. **plan_search**: the LLM drafts title variants, broader titles, exclude words, a recency window and a target count (clamped in code).
 5. **fetch_agent ⇄ tools**: the LLM, with `search_jobs` bound, decides which calls to make (one per title variant, how many pages). The tool returns a compact summary to the model and the full postings as an **artifact** kept by the graph.
-6. **collect_postings**: dedupes by Adzuna id and by repost key, then counts title-relevant postings.
+6. **collect_postings**: dedupes by job id and by repost key, then counts title-relevant postings.
 7. **broaden_search** (at most 2 times): retry 1 adds broader titles and widens the window to 60 days; retry 2 drops the city filter and widens the window to 90 days.
 8. **analyse_batch** (parallel via `Send`, 40 postings per batch): the LLM extracts skills (canonical names), relevance and seniority per posting.
 9. **merge_analysis**: computes the statistics deterministically: volume, recency, top employers, salary median and middle 50% (annualised, employer-disclosed only), skills counted once per posting with variants merged, and confidence tags.
@@ -75,7 +76,8 @@ cp .env.example .env                # then fill in the keys
 Keys (in `.env`, never committed):
 
 * **LLM:** `ANTHROPIC_API_KEY` (default provider, Claude). To use OpenAI or Gemini instead, set `LLM_PROVIDER=openai` or `google_genai`, set `LLM_MODEL`, and `pip install langchain-openai` or `langchain-google-genai`.
-* **Jobs:** `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`: free at <https://developer.adzuna.com/>.
+* **Jobs (default: JSearch):** `JSEARCH_API_KEY`. It's free with no card: sign up at <https://rapidapi.com>, open the **JSearch** API (by OpenWeb Ninja), subscribe to the **Basic** plan (200 requests a month), and copy your `X-RapidAPI-Key`. Each page of 10 results uses one request, so `JSEARCH_MAX_PAGES` (default 2) caps pages per search. A typical run uses about 6–15 requests.
+* **Jobs (optional: Adzuna):** set `JOBS_PROVIDER=adzuna` plus `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` from <https://developer.adzuna.com/>. New Adzuna accounts get only 25 test calls until a card is added, which is why JSearch is the default.
 
 ## Run
 
@@ -98,7 +100,7 @@ streamlit run app.py
 
 Enter a request. If the agent pauses, answer its questions (or edit the plan) and it resumes on the same thread. Download the brief as JSON or Markdown at the end.
 
-**Tests** (offline: a scripted LLM and a fake Adzuna, no keys needed)
+**Tests** (offline: a scripted LLM and a fake jobs API, no keys needed)
 
 ```bash
 pytest -q
@@ -129,7 +131,10 @@ src/scout/
   schemas.py           Pydantic models: LLM outputs + final MarketBrief
   prompts.py           all prompts
   llm.py               model factory, structured output with retries and fallback
-  adzuna.py            Adzuna client: retries/backoff, normalisation
+  jobs.py              picks the jobs provider (JOBS_PROVIDER)
+  jsearch.py           JSearch client: field mapping, salary from text, quota-aware paging
+  adzuna.py            Adzuna client
+  jobs_common.py       shared HTTP retries/backoff, countries, currencies
   tools.py             @tool search_jobs (content + artifact)
   analysis.py          dedupe, relevance, salary normalisation, stats, confidence
   nodes.py             graph nodes and routing functions
@@ -144,15 +149,17 @@ docs/WRITEUP.md        one-page write-up
 
 ## Known limitations
 
-* **Demand-side only.** Adzuna shows job postings, not candidate supply. The hiring outlook is a judgement from demand signals (volume, employer count, freshness, seniority mix), not a supply/demand ratio.
-* **Salary coverage depends on disclosure.** Adzuna-estimated salaries (`salary_is_predicted`) are excluded, so some markets (such as India) can have few disclosed salaries. Hourly, daily and monthly figures are annualised by wording and magnitude, which can misread unusual values.
+* **Demand-side only.** The jobs API shows job postings, not candidate supply. The hiring outlook is a judgement from demand signals (volume, employer count, freshness, seniority mix), not a supply/demand ratio.
+* **Salary coverage depends on disclosure.** JSearch's salary fields are often empty, so the agent also reads ranges stated in the description text ("$45–55/hour", "8–12 LPA"). Estimated salaries (Adzuna's `salary_is_predicted`) and salaries in another currency are excluded, so some markets (such as India) can have few data points. When the period isn't stated, it is inferred from the size of the number, which can misread unusual values.
 * **No currency conversion.** Figures are in the market's currency. If a different currency is requested or remembered, the brief says so instead of applying an FX rate.
 * **Relevance is title-based first.** Postings must title-match a planned variant before the LLM checks them. Unusual titles (such as "SDE II" for "Software Engineer") can be missed unless the plan includes them. The plan-review pause lets a user add them.
-* **Descriptions are truncated** by Adzuna (~500 characters), so skill extraction sees partial requirements, and skill shares understate true prevalence.
-* **Country coverage** is limited to Adzuna's 19 countries; unsupported countries fall back to `us`.
+* **Small samples on the free plan.** With 2 pages per search, a run sees roughly 40–80 postings, so volume is a sample of the market rather than a full count (JSearch doesn't report total matches). The LLM reads the first 1,000 characters of each posting (qualifications first), so skill shares are lower bounds.
+* **Country coverage:** JSearch takes most ISO country codes; Adzuna covers 19 countries. Unknown countries fall back to `us`.
 * `MemorySaver` keeps paused runs in process memory: a server restart loses paused (not finished) runs. Preferences persist in `data/memory.sqlite`.
 
 ## Troubleshooting
 
-* `ADZUNA_APP_ID / ADZUNA_APP_KEY are not set`: fill in `.env`.
+* `JSEARCH_API_KEY is not set`: fill in `.env` (or switch `JOBS_PROVIDER`).
+* `JSearch rejected the credentials or plan (HTTP 403)`: make sure you subscribed to the Basic plan on the JSearch page in RapidAPI, not just created an account.
+* `HTTP 429`: monthly quota used up or too many requests per second; the client retries with backoff, then reports it in the brief's warnings.
 * If you run this from a shell that sets `ANTHROPIC_BASE_URL` (for example inside another tool), unset it so the SDK talks to the public API.
