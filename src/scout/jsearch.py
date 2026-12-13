@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from .config import settings
 from .jobs_common import JobsAPIError, clean, http_get, normalise_country, to_float
 
-URL = "https://jsearch.p.rapidapi.com/search"
+URL = "https://jsearch.p.rapidapi.com/search-v2"  # v5 endpoint; the old /search now 404s
 HOST = "jsearch.p.rapidapi.com"
 RESULTS_PER_PAGE = 10
 
@@ -104,7 +104,8 @@ def normalise_posting(raw: dict, source_query: str) -> dict:
     currency = raw.get("job_salary_currency")
     stated_in_text = False
     if not lo and not hi:
-        found = salary_from_text(full)
+        # v5 sometimes gives pay only as a display string, e.g. "$45K–$60K a year".
+        found = salary_from_text(raw.get("job_salary_string") or "") or salary_from_text(full)
         if found:
             lo, hi, currency, period = found[0], found[1], found[2] or currency, found[3]
             stated_in_text = True

@@ -63,8 +63,8 @@ def http_get(url: str, params: dict, headers: dict | None = None, attempts: int 
                 return resp.json()
             if resp.status_code in (401, 403):
                 raise JobsAPIError(f"{name} rejected the credentials or plan (HTTP {resp.status_code}).")
-            if resp.status_code == 400:
-                raise JobsAPIError(f"{name} rejected the query (HTTP 400): {resp.text[:200]}")
+            if resp.status_code in (400, 404):
+                raise JobsAPIError(f"{name} rejected the request (HTTP {resp.status_code}): {resp.text[:200]}")
             last_err = f"HTTP {resp.status_code}"
             if resp.status_code == 429:
                 retry_after = resp.headers.get("retry-after")
