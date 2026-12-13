@@ -47,6 +47,14 @@ validation error back, then moves to `LLM_FALLBACK_MODEL`. In `write_brief`, cod
 attaches `confidence` and `posting_count` to each insight. Any insight containing a number absent
 from its fact is replaced by the fact's own wording.
 
+**Lessons from real runs.** The first live run stalled: 40-posting extraction batches on Opus
+took over 3 minutes and hit the request timeout on every retry. I cut batches to 20, ran
+extraction at low reasoning effort (it's a repetitive task), and turned on streaming. A batch now
+takes 40–70 seconds and batches run in parallel. Two smaller fixes came from reading real output:
+sending each posting's requirements section rather than its first 1,000 characters (often company
+boilerplate) roughly tripled the skills found per posting; and replacing ~200-character JSearch
+ids with short `p1…pN` aliases stopped the model from mis-copying ids and dropping a whole batch.
+
 **Confidence thresholds.** High: ≥30 postings and consistent evidence (pay IQR ≤ 60% of median; a
 skill in ≥25% of postings). Medium: 10–29 postings, or ≥30 with mixed evidence. Low: <10. Thirty is
 roughly where a median and quartiles stop jumping around when you add or remove a few postings;

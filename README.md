@@ -57,7 +57,7 @@ graph TD
 5. **fetch_agent ⇄ tools**: the LLM, with `search_jobs` bound, decides which calls to make (one per title variant, how many pages). The tool returns a compact summary to the model and the full postings as an **artifact** kept by the graph.
 6. **collect_postings**: dedupes by job id and by repost key, then counts title-relevant postings.
 7. **broaden_search** (at most 2 times): retry 1 adds broader titles and widens the window to 60 days; retry 2 drops the city filter and widens the window to 90 days.
-8. **analyse_batch** (parallel via `Send`, 40 postings per batch): the LLM extracts skills (canonical names), relevance and seniority per posting.
+8. **analyse_batch** (parallel via `Send`, 20 postings per batch, low reasoning effort): the LLM extracts skills (canonical names), relevance and seniority per posting. It reads the requirements section of each description, and postings get short ids (`p1`, `p2`…) that code maps back to the real ones.
 9. **merge_analysis**: computes the statistics deterministically: volume, recency, top employers, salary median and middle 50% (annualised, employer-disclosed only), skills counted once per posting with variants merged, and confidence tags.
 10. **write_brief**: the LLM writes the summary, insights, recommendations and outlook from the computed facts. Code then attaches confidence and posting counts to each insight and rejects insights whose numbers don't match their fact.
 
@@ -99,6 +99,8 @@ streamlit run app.py
 ```
 
 Enter a request. If the agent pauses, answer its questions (or edit the plan) and it resumes on the same thread. Download the brief as JSON or Markdown at the end.
+
+Switch the sidebar to **View saved runs** to browse the briefs in `samples/`, including the questions the agent asked. This makes no API calls.
 
 **Tests** (offline: a scripted LLM and a fake jobs API, no keys needed)
 
@@ -155,6 +157,7 @@ docs/WRITEUP.md        one-page write-up
 * **Relevance is title-based first.** Postings must title-match a planned variant before the LLM checks them. Unusual titles (such as "SDE II" for "Software Engineer") can be missed unless the plan includes them. The plan-review pause lets a user add them.
 * **Small samples on the free plan.** With 2 pages per search, a run sees roughly 40–80 postings, so volume is a sample of the market rather than a full count (JSearch doesn't report total matches). The LLM reads the first 1,000 characters of each posting (qualifications first), so skill shares are lower bounds.
 * **Country coverage:** JSearch takes most ISO country codes; Adzuna covers 19 countries. Unknown countries fall back to `us`.
+* **Cost:** a run makes about 9–10 LLM calls. With `claude-sonnet-5-5` that's roughly $0.30–0.50; Opus costs about twice as much.
 * `MemorySaver` keeps paused runs in process memory: a server restart loses paused (not finished) runs. Preferences persist in `data/memory.sqlite`.
 
 ## Troubleshooting
