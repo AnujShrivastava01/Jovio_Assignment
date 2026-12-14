@@ -1,0 +1,160 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./api.js";
+import RequestForm from "./components/RequestForm.jsx";
+import Progress from "./components/Progress.jsx";
+import Clarify from "./components/Clarify.jsx";
+import PlanReview from "./components/PlanReview.jsx";
+import Brief from "./components/Brief.jsx";
+
+export default function App() {
+  const [health, setHealth] = useState(null);
+  const [samples, setSamples] = useState([]);
+  const [view, setView] = useState({ kind: "new" }); // new | run | sample
+  const [run, setRun] = useState(null);
+  const [error, setError] = useState(null);
+
+  const loadSamples = useCallback(() => api.samples().then(setSamples).catch(() => {}), []);
+
+  useEffect(() => {
+    api.health().then(setHealth).catch(() => setHealth({ offline: true }));
+    loadSamples();
+  }, [loadSamples]);
+
+  // Poll the run while the agent is working.
+  useEffect(() => {
+    if (view.kind !== "run" || !run || run.status !== "running") return;
+    const t = setInterval(() => {
+      api.run(run.id).then(setRun).catch((e) => setError(e.message));
+    }, 1200);
+    return () => clearInterval(t);
+  }, [view.kind, run]);
+
+  async function start(request, reviewPlan) {
+    setError(null);
+    try {
+      const { id } = await api.start(request, reviewPlan);
+      setRun({ id, status: "running", steps: [], request });
+      setView({ kind: "run", request });
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function resume(value) {
+    setError(null);
+    try {
+      await api.resume(run.id, value);
+      setRun({ ...run, status: "running", interrupt: null });
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function openSample(name) {
+    setError(null);
+    try {
+      const s = await api.sample(name);
+      setView({ kind: "sample", name, data: s });
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  const missing = health?.missing_keys?.length ? health.missing_keys : null;
+
+  return (
+    <div className="shell">
+      <aside className="rail">
+        <div className="brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="5" y="17" width="5" height="10" rx="1.5" />
+            <rect x="13.5" y="11" width="5" height="16" rx="1.5" />
+            <rect x="22" y="5" width="5" height="22" rx="1.5" className="tall" />
+          </svg>
+          <span>Talent Market Scout</span>
+        </div>
+
+        <button className="new-brief" onClick={() => { setView({ kind: "new" }); setRun(null); }}>
+          New brief
+        </button>
+
+        <nav aria-label="Saved briefs">
+          <h2>Saved briefs</h2>
+          {samples.length === 0 && <p className="rail-empty">Briefs you save appear here.</p>}
+          <ul>
+            {samples.map((s) => (
+              <li key={s.name}>
+                <button
+                  className={view.kind === "sample" && view.name === s.name ? "active" : ""}
+                  onClick={() => openSample(s.name)}
+                >
+                  <span className="rail-role">{s.role}</span>
+                  <span className="rail-loc">{s.location}</span>
+                  <span className={`dot ${slug(s.outlook)}`} title={s.outlook} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <footer className="rail-foot">
+          {health?.offline && <p className="warn">Can't reach the API. Start it with python -m scout.server</p>}
+          {missing && <p className="warn">Missing in .env: {missing.join(", ")}</p>}
+          {health && !health.offline && (
+            <p>
+              Model {health.model}
+              <br />
+              Jobs data from {health.jobs_provider === "adzuna" ? "Adzuna" : "JSearch"}
+            </p>
+          )}
+        </footer>
+      </aside>
+
+      <main className="main">
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {view.kind === "new" && <RequestForm onStart={start} disabled={!!missing} />}
+
+        {view.kind === "run" && run && (
+          <>
+            {run.status === "running" && <Progress request={view.request} steps={run.steps} />}
+            {run.status === "paused" && run.interrupt?.type === "clarify" && (
+              <Clarify request={view.request} interrupt={run.interrupt} steps={run.steps} onAnswer={resume} />
+            )}
+            {run.status === "paused" && run.interrupt?.type === "review_plan" && (
+              <PlanReview plan={run.interrupt.plan} onApprove={resume} />
+            )}
+            {run.status === "error" && (
+              <div className="error" role="alert">
+                The run stopped: {run.error}
+              </div>
+            )}
+            {run.status === "done" && run.brief && (
+              <Brief
+                brief={run.brief}
+                markdown={run.markdown}
+                transcript={run.transcript}
+                onSave={async (name) => {
+                  await api.save(run.id, name);
+                  loadSamples();
+                }}
+              />
+            )}
+          </>
+        )}
+
+        {view.kind === "sample" && (
+          <Brief brief={view.data.brief} markdown={view.data.markdown} transcript={view.data.transcript} saved />
+        )}
+      </main>
+    </div>
+  );
+}
+
+export function slug(outlook) {
+  return (outlook || "").toLowerCase().replace(/\s+/g, "-");
+}
