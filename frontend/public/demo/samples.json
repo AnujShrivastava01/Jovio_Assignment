@@ -1,0 +1,16 @@
+[
+  {
+    "name": "01_clear_data_analyst_bangalore",
+    "role": "Data Analyst",
+    "location": "Bangalore",
+    "outlook": "Favourable",
+    "generated_at": "2026-12-13 20:53 UTC"
+  },
+  {
+    "name": "02_ambiguous_engineer_texas",
+    "role": "Software Engineer",
+    "location": "Austin, TX",
+    "outlook": "Competitive",
+    "generated_at": "2026-12-13 20:59 UTC"
+  }
+]

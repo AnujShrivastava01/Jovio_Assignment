@@ -11,3 +11,4 @@ data/
 *.egg-info/
 .claude/
 frontend/node_modules/
+frontend/dist-static/

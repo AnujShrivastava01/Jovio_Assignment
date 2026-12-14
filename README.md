@@ -161,16 +161,22 @@ There are two ways to see it:
 The online demo runs with `DEMO_MODE=true`: saved briefs are open to everyone, new searches are
 switched off, and the page explains how to run it locally. Nobody can use anyone else's credits.
 
-**Deploy your own demo on Render (free)**
+**Deploy the demo on Vercel (recommended: free, never sleeps, loads instantly)**
 
-1. On [render.com](https://render.com), sign in with GitHub, then **New → Blueprint** → pick this repo. It reads [`render.yaml`](render.yaml), which already sets `DEMO_MODE=true`.
-2. Click **Apply** and wait about 5 minutes. No keys to enter.
-3. Open the `.onrender.com` link. Free instances sleep when idle and take about a minute to wake.
+The online demo is a static site: the saved briefs are exported to JSON at build time, so there's no
+server and nothing to keep awake.
 
-Other hosts that run the [`Dockerfile`](Dockerfile) (Railway, Fly.io, Google Cloud Run, Hugging Face
-Spaces) work the same way: set `DEMO_MODE=true`. The server reads `PORT` from the platform.
+1. On [vercel.com](https://vercel.com), sign in with GitHub → **Add New → Project** → import this repo.
+2. Leave every setting as it is ([`vercel.json`](vercel.json) already sets the build) → **Deploy**.
+3. In about a minute you get a `.vercel.app` link. No environment variables are needed.
 
-> To show a new brief online, run it locally with `--save samples/<name>` (or **Save brief** in the web app), commit the folder, and push. The demo picks it up on the next deploy.
+To build it yourself: `cd frontend && npm install && npm run build:static` (output in `frontend/dist-static`).
+
+**Or on Render** (runs the full Python server in demo mode; free instances sleep when idle):
+**New → Blueprint** → pick this repo → **Apply**. [`render.yaml`](render.yaml) already sets
+`DEMO_MODE=true`. Other Docker hosts (Railway, Fly.io, Cloud Run, Hugging Face Spaces) work the same way with the [`Dockerfile`](Dockerfile).
+
+> To show a new brief online, run it locally with `--save samples/<name>` (or **Save brief** in the web app), commit the folder, and push. Vercel and Render redeploy automatically and pick it up.
 
 ---
 
@@ -195,7 +201,8 @@ src/scout/
   runner.py, render.py, __main__.py               CLI and output helpers
 tests/                 39 offline tests (fake LLM and fake jobs API)
 docs/WRITEUP.md        detailed write-up
-Dockerfile, render.yaml                           deployment
+vercel.json            static demo on Vercel (saved briefs only)
+Dockerfile, render.yaml                           full server on Render or any Docker host
 ```
 
 To change the UI: `cd frontend && npm install && npm run dev` (proxies `/api` to the Python server), then `npm run build`.

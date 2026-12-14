@@ -75,6 +75,8 @@ export default function App() {
   useEffect(() => {
     const m = route.match(/^\/app\/sample\/(.+)$/);
     if (m && !(view.kind === "sample" && view.name === decodeURIComponent(m[1]))) openSample(decodeURIComponent(m[1]));
+    // Plain #/app (e.g. after pressing Back) means the new-brief page, unless a run is in progress.
+    if (route === "/app" && view.kind === "sample") setView({ kind: "new" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);
 
