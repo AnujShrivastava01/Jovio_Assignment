@@ -1,11 +1,12 @@
-.venv
-data
-tests
-src
-app.py
-Dockerfile
-render.yaml
-requirements.txt
-pyproject.toml
-frontend/node_modules
-frontend/dist
+# Leading slash = only the top-level folder/file (so frontend/src is NOT skipped).
+/.venv
+/data
+/tests
+/src
+/app.py
+/Dockerfile
+/render.yaml
+/requirements.txt
+/pyproject.toml
+/frontend/node_modules
+/frontend/dist
