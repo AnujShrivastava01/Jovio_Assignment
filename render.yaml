@@ -1,0 +1,20 @@
+# Render blueprint: New > Blueprint > pick this repo. Fill in the secret values when asked.
+services:
+  - type: web
+    name: talent-market-scout
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: JSEARCH_API_KEY
+        sync: false
+      - key: ACCESS_CODE
+        sync: false
+      - key: LLM_MODEL
+        value: claude-sonnet-5-5
+      - key: LLM_FALLBACK_MODEL
+        value: claude-haiku-5-5
+      - key: JOBS_PROVIDER
+        value: jsearch

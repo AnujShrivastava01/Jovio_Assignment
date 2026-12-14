@@ -66,3 +66,13 @@ def test_files_outside_the_ui_folder_are_never_served(client):
         r = client.get(path)
         assert "ANTHROPIC_API_KEY" not in r.text and "JSEARCH_API_KEY" not in r.text
     assert client.get("/api/nope").status_code == 404
+
+
+def test_access_code_protects_live_runs(client, monkeypatch):
+    monkeypatch.setattr(server, "ACCESS_CODE", "secret-123")
+    assert client.get("/api/health").json()["access_required"] is True
+    body = {"request": {"role": "Data Analyst", "location": "Bangalore"}}
+    assert client.post("/api/runs", json=body).status_code == 401
+    assert client.post("/api/runs", json=body, headers={"X-Access-Code": "wrong"}).status_code == 401
+    assert client.post("/api/runs", json=body, headers={"X-Access-Code": "secret-123"}).status_code == 200
+    assert client.get("/api/samples").status_code == 200  # saved briefs stay open

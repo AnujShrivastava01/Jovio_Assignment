@@ -152,6 +152,9 @@ button, input, select { font: inherit; color: inherit; }
 }
 .primary:hover:not(:disabled) { background: var(--violet); }
 .primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.code { display: grid; gap: 6px; max-width: 360px; margin-top: 26px; font-size: 0.9rem; font-weight: 500; }
+.code input { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 9px 11px; background: #fff; }
+.code span { font-weight: 400; color: var(--muted); font-size: 0.82rem; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 10px 0 0; }
 
 /* ---------- running / clarify ---------- */

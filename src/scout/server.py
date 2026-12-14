@@ -10,14 +10,16 @@ the same thread_id, exactly like the CLI.
 
 from __future__ import annotations
 
+import hmac
 import json
+import os
 import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from langgraph.types import Command
@@ -56,6 +58,16 @@ class StartBody(BaseModel):
 
 class ResumeBody(BaseModel):
     value: Any
+
+
+# On a public deployment, set ACCESS_CODE so strangers can't spend your API credits.
+# Saved briefs stay open to everyone; starting or resuming a live run needs the code.
+ACCESS_CODE = os.getenv("ACCESS_CODE", "")
+
+
+def _check_code(code: str | None) -> None:
+    if ACCESS_CODE and not hmac.compare_digest((code or "").encode(), ACCESS_CODE.encode()):
+        raise HTTPException(401, "Enter the access code to run a new search. Saved briefs are open to everyone.")
 
 
 app = FastAPI(title="Talent Market Scout")
@@ -121,7 +133,8 @@ def _public(run: dict) -> dict:
 @app.get("/api/health")
 def health() -> dict:
     return {"missing_keys": missing_keys(), "model": settings.llm_model,
-            "provider": settings.llm_provider, "jobs_provider": settings.jobs_provider}
+            "provider": settings.llm_provider, "jobs_provider": settings.jobs_provider,
+            "access_required": bool(ACCESS_CODE)}
 
 
 @app.get("/api/graph")
@@ -130,7 +143,8 @@ def graph_diagram() -> dict:
 
 
 @app.post("/api/runs")
-def start_run(body: StartBody) -> dict:
+def start_run(body: StartBody, x_access_code: str | None = Header(None)) -> dict:
+    _check_code(x_access_code)
     if missing := missing_keys():
         raise HTTPException(400, f"Missing settings: {', '.join(missing)}. Add them to .env.")
     if not (body.request.get("role") or "").strip():
@@ -153,7 +167,8 @@ def get_run(run_id: str) -> dict:
 
 
 @app.post("/api/runs/{run_id}/resume")
-def resume_run(run_id: str, body: ResumeBody) -> dict:
+def resume_run(run_id: str, body: ResumeBody, x_access_code: str | None = Header(None)) -> dict:
+    _check_code(x_access_code)
     run = RUNS.get(run_id)
     if not run:
         raise HTTPException(404, "This run isn't on the server any more. Start a new one.")
@@ -166,8 +181,9 @@ def resume_run(run_id: str, body: ResumeBody) -> dict:
 
 
 @app.post("/api/runs/{run_id}/save")
-def save(run_id: str, name: str) -> dict:
+def save(run_id: str, name: str, x_access_code: str | None = Header(None)) -> dict:
     """Save a finished run into samples/<name>/ so it shows up in saved runs."""
+    _check_code(x_access_code)
     run = RUNS.get(run_id)
     if not run or run["status"] != "done":
         raise HTTPException(409, "Only finished runs can be saved.")
@@ -219,8 +235,11 @@ if DIST.exists():
 def main() -> None:
     import uvicorn
 
-    print("Talent Market Scout running at http://localhost:8000")
-    uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
+    # Hosting platforms (Render, Railway, ...) pass PORT and need HOST=0.0.0.0.
+    host = os.getenv("HOST", "127.0.0.1")
+    port = int(os.getenv("PORT", "8000"))
+    print(f"Talent Market Scout running at http://localhost:{port}")
+    uvicorn.run(app, host=host, port=port, log_level="warning")
 
 
 if __name__ == "__main__":

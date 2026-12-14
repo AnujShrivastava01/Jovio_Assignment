@@ -143,7 +143,9 @@ export default function App() {
           </div>
         )}
 
-        {view.kind === "new" && <RequestForm onStart={start} disabled={!!missing} />}
+        {view.kind === "new" && (
+          <RequestForm onStart={start} disabled={!!missing} needsCode={!!health?.access_required} />
+        )}
 
         {view.kind === "run" && run && (
           <>
