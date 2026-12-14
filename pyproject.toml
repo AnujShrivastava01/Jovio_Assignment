@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 
 [project.scripts]
 scout = "scout.__main__:main"
+scout-server = "scout.server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
