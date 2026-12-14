@@ -20,7 +20,7 @@ number in the brief is computed in code from the fetched postings.
 | Conditional edges: clarify or skip; enough postings or broaden | `route_after_assess`, `route_after_collect` |
 | Jobs API as a LangChain `@tool` bound to the model | [`tools.py`](src/scout/tools.py), `fetch_agent` + `ToolNode`; providers in [`jsearch.py`](src/scout/jsearch.py) and [`adzuna.py`](src/scout/adzuna.py) |
 | Brief produced through Pydantic models | [`schemas.py`](src/scout/schemas.py), `llm.structured()` |
-| **Extras:** web UI that handles both pauses | [`app.py`](app.py) (Streamlit) |
+| **Extras:** web UI that handles both pauses | React app in [`frontend/`](frontend/) on a FastAPI backend ([`server.py`](src/scout/server.py)); a simpler Streamlit version is in [`app.py`](app.py) |
 | Second pause: approve or edit the search plan | `review_plan` node (`--review-plan`) |
 | Parallel batch analysis with `Send` | `route_after_collect` then `analyse_batch` |
 | Retries and a fallback model on malformed output | `llm.structured()` |
@@ -92,15 +92,26 @@ python -m scout "Data Analyst" "Bangalore" --save samples/01_clear_data_analyst_
 
 Options: `--seniority`, `--work-mode remote|hybrid|on-site`, `--currency`, `--notes`, `--user <id>` (preferences namespace), `-v` (logs).
 
-**Web UI**
+**Web UI (React)**
+
+```bash
+python -m scout.server        # then open http://localhost:8000
+```
+
+The built UI is committed in `frontend/dist`, so you don't need Node to run it.
+
+* Type a role and a location. While the agent works, you see each graph step as it happens (checking the request, planning, searching, analysing, writing).
+* If the request is vague, it pauses and asks. Your answers resume the same run (`Command(resume=...)` on the same thread).
+* The finished brief shows the hiring outlook, a pay band, skill shares, a job-description starter and every insight with its confidence. You can download it as JSON or Markdown, or save it.
+* **Saved briefs** in the sidebar open the runs in `samples/` without any API calls.
+
+To change the UI, install Node and run `cd frontend && npm install && npm run dev` (it proxies `/api` to the Python server), then `npm run build`.
+
+**Web UI (Streamlit, simpler)**
 
 ```bash
 streamlit run app.py
 ```
-
-Enter a request. If the agent pauses, answer its questions (or edit the plan) and it resumes on the same thread. Download the brief as JSON or Markdown at the end.
-
-Switch the sidebar to **View saved runs** to browse the briefs in `samples/`, including the questions the agent asked. This makes no API calls.
 
 **Tests** (offline: a scripted LLM and a fake jobs API, no keys needed)
 
@@ -126,7 +137,8 @@ Sample runs are in [`samples/`](samples/).
 ## Project layout
 
 ```
-app.py                 Streamlit UI (handles both interrupts)
+frontend/              React UI (Vite); built files in frontend/dist
+app.py                 Streamlit UI (simpler alternative)
 src/scout/
   config.py            settings from env / .env
   state.py             typed graph state (ScoutState) and the Send payload
@@ -144,6 +156,7 @@ src/scout/
   memory.py            long-term preferences in the Store
   render.py            Markdown rendering
   runner.py            start/resume helpers shared by CLI and UI
+  server.py            FastAPI backend for the React UI (runs, steps, saved briefs)
   __main__.py          CLI
 tests/                 offline end-to-end and unit tests
 docs/WRITEUP.md        one-page write-up
