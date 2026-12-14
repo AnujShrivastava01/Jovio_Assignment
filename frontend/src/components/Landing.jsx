@@ -67,7 +67,7 @@ function jump(id) {
   };
 }
 
-export default function Landing({ onStart, onOpenSample }) {
+export default function Landing({ onStart, onOpenSample, demo }) {
   const [samples, setSamples] = useState([]);
   const [hero, setHero] = useState(FALLBACK);
 
@@ -109,7 +109,11 @@ export default function Landing({ onStart, onOpenSample }) {
             <button className="lcta" onClick={onStart}>Create a brief</button>
             <a className="lghost" href="#samples" onClick={jump("samples")}>See a real example</a>
           </div>
-          <p className="hero-note">Takes about two minutes instead of a few hours.</p>
+          <p className="hero-note">
+            {demo
+              ? "This online demo shows real briefs made earlier. Run it locally with your own keys to search any role."
+              : "Takes about two minutes instead of a few hours."}
+          </p>
         </div>
         <PreviewBrief brief={hero} />
       </section>

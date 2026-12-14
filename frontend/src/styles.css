@@ -152,9 +152,6 @@ button, input, select { font: inherit; color: inherit; }
 }
 .primary:hover:not(:disabled) { background: var(--violet); }
 .primary:disabled { opacity: 0.45; cursor: not-allowed; }
-.code { display: grid; gap: 6px; max-width: 360px; margin-top: 26px; font-size: 0.9rem; font-weight: 500; }
-.code input { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 9px 11px; background: #fff; }
-.code span { font-weight: 400; color: var(--muted); font-size: 0.82rem; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 10px 0 0; }
 
 /* ---------- running / clarify ---------- */
@@ -297,6 +294,33 @@ button, input, select { font: inherit; color: inherit; }
   padding: 12px 16px;
   margin-bottom: 28px;
 }
+
+/* ---------- run it locally (demo mode) ---------- */
+.local { max-width: 780px; }
+.local a { color: var(--violet); }
+.local-steps { list-style: none; padding: 0; margin: 8px 0 36px; counter-reset: s; display: grid; gap: 22px; }
+.local-steps li { counter-increment: s; position: relative; padding-left: 52px; }
+.local-steps li::before {
+  content: counter(s);
+  position: absolute; left: 0; top: -2px;
+  width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--ink); color: #fff; font-family: var(--display); font-weight: 800;
+}
+.local-steps h3 { font-size: 1.15rem; margin-bottom: 6px; }
+.local-steps p { margin: 0 0 6px; }
+.local-steps pre {
+  margin: 8px 0 6px; padding: 14px 16px; border-radius: var(--radius-m);
+  background: var(--rail); color: #e9e8ff; font-size: 0.88rem; line-height: 1.6; overflow-x: auto;
+}
+.local-samples h2 { font-size: 1.3rem; margin-bottom: 12px; }
+.local-sample-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.local-sample-row button {
+  display: grid; text-align: left; gap: 2px; cursor: pointer;
+  background: var(--sheet); border: 2px solid var(--line); border-radius: var(--radius-m); padding: 14px 18px;
+}
+.local-sample-row button:hover { border-color: var(--ink); }
+.local-role { font-family: var(--display); font-weight: 700; font-size: 1.1rem; }
 
 /* ---------- at a glance ---------- */
 .glance {

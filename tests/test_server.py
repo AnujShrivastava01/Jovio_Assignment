@@ -68,11 +68,10 @@ def test_files_outside_the_ui_folder_are_never_served(client):
     assert client.get("/api/nope").status_code == 404
 
 
-def test_access_code_protects_live_runs(client, monkeypatch):
-    monkeypatch.setattr(server, "ACCESS_CODE", "secret-123")
-    assert client.get("/api/health").json()["access_required"] is True
+def test_demo_mode_shows_saved_briefs_but_blocks_live_runs(client, monkeypatch):
+    monkeypatch.setattr(server, "DEMO_MODE", True)
+    assert client.get("/api/health").json()["demo_mode"] is True
     body = {"request": {"role": "Data Analyst", "location": "Bangalore"}}
-    assert client.post("/api/runs", json=body).status_code == 401
-    assert client.post("/api/runs", json=body, headers={"X-Access-Code": "wrong"}).status_code == 401
-    assert client.post("/api/runs", json=body, headers={"X-Access-Code": "secret-123"}).status_code == 200
-    assert client.get("/api/samples").status_code == 200  # saved briefs stay open
+    assert client.post("/api/runs", json=body).status_code == 403
+    assert client.get("/api/samples").status_code == 200
+    assert client.get("/api/samples/02_ambiguous_engineer_texas").status_code == 200

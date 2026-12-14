@@ -149,25 +149,28 @@ Real briefs from live postings, in [`samples/`](samples/). Each folder has `brie
 
 ---
 
-## 🚀 Deploy
+## 🚀 Live demo and deployment
 
-The app is one Python web service that also serves the React UI, so it deploys as a single container
-([`Dockerfile`](Dockerfile)).
+There are two ways to see it:
 
-> **Protect your credits.** On a public URL, set `ACCESS_CODE`. Saved briefs stay open to everyone, but starting a live search needs the code.
+| | What you can do | API keys |
+|---|---|---|
+| **Online demo** | Browse the real saved briefs, the questions the agent asked, and the full brief layout | None. Nothing is stored on the server |
+| **Run it locally** ([Quick start](#-quick-start)) | Search any role and city, answer the agent's questions live, save new briefs | Your own Anthropic and JSearch keys |
 
-**Render (recommended, free tier)**
+The online demo runs with `DEMO_MODE=true`: saved briefs are open to everyone, new searches are
+switched off, and the page explains how to run it locally. Nobody can use anyone else's credits.
 
-1. Push this repo to GitHub. On [render.com](https://render.com): **New → Blueprint** → pick the repo. It reads [`render.yaml`](render.yaml).
-2. Fill in `ANTHROPIC_API_KEY`, `JSEARCH_API_KEY` and `ACCESS_CODE` when asked → **Apply**.
-3. Open the `.onrender.com` URL when the build finishes (about 5 minutes). Free instances sleep when idle and take about a minute to wake.
+**Deploy your own demo on Render (free)**
 
-**Railway / Fly.io / Google Cloud Run / Hugging Face Spaces (Docker)** work the same way: deploy the
-Dockerfile and set the same three variables. The server reads `PORT` from the platform.
+1. On [render.com](https://render.com), sign in with GitHub, then **New → Blueprint** → pick this repo. It reads [`render.yaml`](render.yaml), which already sets `DEMO_MODE=true`.
+2. Click **Apply** and wait about 5 minutes. No keys to enter.
+3. Open the `.onrender.com` link. Free instances sleep when idle and take about a minute to wake.
 
-**Why not Vercel?** Vercel runs Python as short serverless functions. A run takes about 2 minutes,
-runs in the background and keeps its paused state in memory between requests, and serverless
-functions can't do that. Vercel could host only the static `frontend/dist`, with the API on Render.
+Other hosts that run the [`Dockerfile`](Dockerfile) (Railway, Fly.io, Google Cloud Run, Hugging Face
+Spaces) work the same way: set `DEMO_MODE=true`. The server reads `PORT` from the platform.
+
+> To show a new brief online, run it locally with `--save samples/<name>` (or **Save brief** in the web app), commit the folder, and push. The demo picks it up on the next deploy.
 
 ---
 

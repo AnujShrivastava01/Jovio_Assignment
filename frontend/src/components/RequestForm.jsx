@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { accessCode } from "../api.js";
 
 const EXAMPLES = [
   ["Data Analyst", "Bangalore"],
@@ -7,8 +6,7 @@ const EXAMPLES = [
   ["Registered Nurse", "London"],
 ];
 
-export default function RequestForm({ onStart, disabled, needsCode }) {
-  const [code, setCode] = useState(accessCode.get());
+export default function RequestForm({ onStart, disabled }) {
   const [role, setRole] = useState("");
   const [location, setLocation] = useState("");
   const [more, setMore] = useState(false);
@@ -22,7 +20,6 @@ export default function RequestForm({ onStart, disabled, needsCode }) {
   async function submit(e) {
     e.preventDefault();
     if (!role.trim()) return;
-    if (needsCode) accessCode.set(code.trim());
     setBusy(true);
     await onStart(
       {
@@ -120,15 +117,7 @@ export default function RequestForm({ onStart, disabled, needsCode }) {
         </div>
       )}
 
-      {needsCode && (
-        <label className="code">
-          Access code
-          <input type="password" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Ask Anuj for the code" />
-          <span>Live searches use paid APIs, so they need a code. Saved briefs are open to everyone.</span>
-        </label>
-      )}
-
-      <button className="primary" type="submit" disabled={busy || disabled || !role.trim() || (needsCode && !code.trim())}>
+      <button className="primary" type="submit" disabled={busy || disabled || !role.trim()}>
         {busy ? "Starting..." : "Scout the market"}
       </button>
       <p className="hint">A run takes about two minutes.</p>

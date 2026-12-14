@@ -6,6 +6,7 @@ import Clarify from "./components/Clarify.jsx";
 import PlanReview from "./components/PlanReview.jsx";
 import Brief from "./components/Brief.jsx";
 import Landing from "./components/Landing.jsx";
+import RunLocally from "./components/RunLocally.jsx";
 
 // Simple hash routes: #/ is the landing page, #/app is the tool, #/app/sample/<name> opens a saved brief.
 const readRoute = () => (window.location.hash || "#/").slice(1);
@@ -82,6 +83,7 @@ export default function App() {
   if (!route.startsWith("/app")) {
     return (
       <Landing
+        demo={!!health?.demo_mode}
         onStart={() => { window.location.hash = "#/app"; setView({ kind: "new" }); }}
         onOpenSample={(name) => { window.location.hash = `#/app/sample/${encodeURIComponent(name)}`; }}
       />
@@ -125,8 +127,9 @@ export default function App() {
 
         <footer className="rail-foot">
           {health?.offline && <p className="warn">Can't reach the API. Start it with python -m scout.server</p>}
-          {missing && <p className="warn">Missing in .env: {missing.join(", ")}</p>}
-          {health && !health.offline && (
+          {health?.demo_mode && <p>Online demo: saved briefs only. Run it locally to search your own roles.</p>}
+          {!health?.demo_mode && missing && <p className="warn">Missing in .env: {missing.join(", ")}</p>}
+          {health && !health.offline && !health.demo_mode && (
             <p>
               Model {health.model}
               <br />
@@ -144,7 +147,16 @@ export default function App() {
         )}
 
         {view.kind === "new" && (
-          <RequestForm onStart={start} disabled={!!missing} needsCode={!!health?.access_required} />
+          health?.demo_mode || missing ? (
+            <RunLocally
+              demo={!!health?.demo_mode}
+              missing={missing || []}
+              samples={samples}
+              onOpenSample={(name) => { window.location.hash = `#/app/sample/${encodeURIComponent(name)}`; }}
+            />
+          ) : (
+            <RequestForm onStart={start} disabled={!health || health.offline} />
+          )
         )}
 
         {view.kind === "run" && run && (
