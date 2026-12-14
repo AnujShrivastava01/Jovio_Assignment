@@ -51,7 +51,7 @@ button, input, select { font: inherit; color: inherit; }
   height: 100vh;
   overflow-y: auto;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 1.1rem; color: #fff; }
+.brand { text-decoration: none; display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 1.1rem; color: #fff; }
 .brand svg { width: 28px; height: 28px; fill: #9d8cff; }
 .brand svg .tall { fill: #fff; }
 .new-brief {
@@ -295,11 +295,38 @@ button, input, select { font: inherit; color: inherit; }
   margin-bottom: 28px;
 }
 
+/* ---------- at a glance ---------- */
+.glance {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--sheet);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 10px 10px 0 var(--violet-soft), 10px 10px 0 2px var(--ink);
+}
+.glance-item { padding: 24px 26px; }
+.glance-item + .glance-item { border-left: 1px solid var(--line); }
+.brief .glance h2 { font-family: var(--text); font-size: 0.95rem; font-weight: 500; color: var(--muted); margin-bottom: 10px; }
+.glance-answer { font-family: var(--display); font-size: 1.9rem; font-weight: 800; line-height: 1.1; margin: 0 0 8px; }
+.glance-answer.small { font-size: 1.35rem; }
+.glance-answer.quiet { font-size: 1.35rem; color: var(--muted); }
+.glance-answer.tone-favourable { color: var(--fav); }
+.glance-answer.tone-competitive { color: var(--comp); }
+.glance-answer.tone-hard-to-fill { color: var(--hard); }
+.glance-why { margin: 0; font-size: 0.93rem; color: #3f4378; }
+.glance .chips { margin: 10px 0 0; }
+
+.insights-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 24px; }
+.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 0.85rem; color: var(--muted); margin: 0 0 16px; }
+.legend .conf { margin-left: 8px; }
+.legend .conf:first-child { margin-left: 0; }
+
 /* ---------- small screens ---------- */
 @media (max-width: 860px) {
   .shell { grid-template-columns: 1fr; }
   .rail { position: static; height: auto; }
-  .grid, .plan-row, .more { grid-template-columns: 1fr; }
+  .grid, .plan-row, .more, .glance { grid-template-columns: 1fr; }
+  .glance-item + .glance-item { border-left: 0; border-top: 1px solid var(--line); }
   .seg { padding: 0 10px; font-size: 0.85rem; }
   .seg.on { font-size: 1.15rem; }
   .insights li { grid-template-columns: 1fr; gap: 6px; }

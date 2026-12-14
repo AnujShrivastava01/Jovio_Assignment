@@ -8,7 +8,7 @@ const pct = (x) => `${Math.round((x || 0) * 100)}%`;
 function OutlookScale({ rating, reason }) {
   return (
     <section className="outlook" aria-label={`Hiring outlook: ${rating}`}>
-      <h2 className="sr-only">Hiring outlook</h2>
+      <h2>Why it is {rating.toLowerCase()}</h2>
       <div className="scale" role="img" aria-label={`Outlook is ${rating}, on a scale of Favourable, Competitive, Hard to fill`}>
         {OUTLOOKS.map((o) => (
           <div key={o} className={`seg ${slug(o)} ${o === rating ? "on" : ""}`}>
@@ -149,6 +149,59 @@ function download(name, text, type) {
   URL.revokeObjectURL(url);
 }
 
+function Glance({ brief, comp }) {
+  const rec = brief.recommendations;
+  const rating = brief.hiring_outlook.rating;
+  return (
+    <section className="glance" aria-label="At a glance">
+      <div className="glance-item">
+        <h2>How hard is this hire?</h2>
+        <p className={`glance-answer tone-${slug(rating)}`}>{rating}</p>
+        <p className="glance-why">{OUTLOOK_MEANING[rating]}</p>
+      </div>
+      <div className="glance-item">
+        <h2>What should we pay?</h2>
+        {rec.salary_band ? (
+          <>
+            <p className="glance-answer">
+              {rec.salary_band.currency} {short(rec.salary_band.low)} to {short(rec.salary_band.high)}
+            </p>
+            <p className="glance-why">A year. The middle half of salaries that employers posted.</p>
+          </>
+        ) : (
+          <>
+            <p className="glance-answer quiet">Not shown by employers</p>
+            <p className="glance-why">
+              {comp?.postings_with_disclosed_salary ?? 0} postings list pay, too few for a fair range.
+            </p>
+          </>
+        )}
+      </div>
+      <div className="glance-item">
+        <h2>What should the ad lead with?</h2>
+        <p className="glance-answer small">{rec.job_title}</p>
+        <p className="chips">
+          {rec.top_skills.slice(0, 4).map((s) => (
+            <span key={s}>{s}</span>
+          ))}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+const OUTLOOK_MEANING = {
+  Favourable: "Plenty of people for the jobs on offer. Standard pay should work.",
+  Competitive: "Many employers want the same people. Pay and a strong ad matter.",
+  "Hard to fill": "Few people, lots of demand. Expect a long search or higher pay.",
+};
+
+function short(n) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (n >= 10_000) return `${Math.round(n / 1000)}k`;
+  return fmt(n);
+}
+
 export default function Brief({ brief, markdown, transcript, onSave, saved }) {
   const [saveName, setSaveName] = useState("");
   const [savedAs, setSavedAs] = useState(null);
@@ -156,7 +209,6 @@ export default function Brief({ brief, markdown, transcript, onSave, saved }) {
   const demand = stats.demand || {};
   const comp = stats.compensation || {};
   const n = demand.relevant_postings || 0;
-  const rec = brief.recommendations;
 
   return (
     <article className="brief">
@@ -171,9 +223,14 @@ export default function Brief({ brief, markdown, transcript, onSave, saved }) {
         </p>
       </header>
 
-      <OutlookScale rating={brief.hiring_outlook.rating} reason={brief.hiring_outlook.reason} />
+      <Glance brief={brief} comp={comp} />
 
-      <p className="summary">{brief.summary}</p>
+      <section>
+        <h2>The market in short</h2>
+        <p className="summary">{brief.summary}</p>
+      </section>
+
+      <OutlookScale rating={brief.hiring_outlook.rating} reason={brief.hiring_outlook.reason} />
 
       <div className="grid">
         <section>
@@ -185,47 +242,6 @@ export default function Brief({ brief, markdown, transcript, onSave, saved }) {
           <SkillBars skills={stats.skills} />
         </section>
       </div>
-
-      <section className="jd">
-        <h2>For the job description</h2>
-        <dl>
-          <div>
-            <dt>Title</dt>
-            <dd>{rec.job_title}</dd>
-          </div>
-          <div>
-            <dt>Salary band</dt>
-            <dd>
-              {rec.salary_band
-                ? `${rec.salary_band.currency} ${fmt(rec.salary_band.low)} to ${fmt(rec.salary_band.high)} a year`
-                : "Not enough disclosed pay to suggest one"}
-            </dd>
-          </div>
-          <div>
-            <dt>Lead with</dt>
-            <dd className="chips">
-              {rec.top_skills.map((s) => (
-                <span key={s}>{s}</span>
-              ))}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <section>
-        <h2>What the postings show</h2>
-        <ul className="insights">
-          {brief.insights.map((ins, i) => (
-            <li key={i}>
-              <p>{ins.statement}</p>
-              <span className={`conf ${ins.confidence.toLowerCase()}`} title={confTitle(ins.confidence)}>
-                {ins.confidence} confidence
-              </span>
-              <span className="conf-n">{ins.posting_count} postings</span>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       {demand.top_employers?.length > 0 && (
         <section className="employers">
@@ -244,6 +260,28 @@ export default function Brief({ brief, markdown, transcript, onSave, saved }) {
           </p>
         </section>
       )}
+
+      <section>
+        <div className="insights-head">
+          <h2>What the postings show</h2>
+          <p className="legend">
+            <span className="conf high">High</span> 30+ postings agree
+            <span className="conf medium">Medium</span> some evidence
+            <span className="conf low">Low</span> only a few postings
+          </p>
+        </div>
+        <ul className="insights">
+          {brief.insights.map((ins, i) => (
+            <li key={i}>
+              <p>{ins.statement}</p>
+              <span className={`conf ${ins.confidence.toLowerCase()}`} title={confTitle(ins.confidence)}>
+                {ins.confidence}
+              </span>
+              <span className="conf-n">{ins.posting_count} postings</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <RunNotes notes={brief.run_notes} transcript={transcript} />
 

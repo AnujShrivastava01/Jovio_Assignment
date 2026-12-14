@@ -5,8 +5,18 @@ import Progress from "./components/Progress.jsx";
 import Clarify from "./components/Clarify.jsx";
 import PlanReview from "./components/PlanReview.jsx";
 import Brief from "./components/Brief.jsx";
+import Landing from "./components/Landing.jsx";
+
+// Simple hash routes: #/ is the landing page, #/app is the tool, #/app/sample/<name> opens a saved brief.
+const readRoute = () => (window.location.hash || "#/").slice(1);
 
 export default function App() {
+  const [route, setRoute] = useState(readRoute());
+  useEffect(() => {
+    const on = () => { setRoute(readRoute()); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
   const [health, setHealth] = useState(null);
   const [samples, setSamples] = useState([]);
   const [view, setView] = useState({ kind: "new" }); // new | run | sample
@@ -60,21 +70,37 @@ export default function App() {
     }
   }
 
+  // Open a saved brief straight from the URL (e.g. links on the landing page).
+  useEffect(() => {
+    const m = route.match(/^\/app\/sample\/(.+)$/);
+    if (m && !(view.kind === "sample" && view.name === decodeURIComponent(m[1]))) openSample(decodeURIComponent(m[1]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route]);
+
   const missing = health?.missing_keys?.length ? health.missing_keys : null;
+
+  if (!route.startsWith("/app")) {
+    return (
+      <Landing
+        onStart={() => { window.location.hash = "#/app"; setView({ kind: "new" }); }}
+        onOpenSample={(name) => { window.location.hash = `#/app/sample/${encodeURIComponent(name)}`; }}
+      />
+    );
+  }
 
   return (
     <div className="shell">
       <aside className="rail">
-        <div className="brand">
+        <a className="brand" href="#/" title="Back to the home page">
           <svg viewBox="0 0 32 32" aria-hidden="true">
             <rect x="5" y="17" width="5" height="10" rx="1.5" />
             <rect x="13.5" y="11" width="5" height="16" rx="1.5" />
             <rect x="22" y="5" width="5" height="22" rx="1.5" className="tall" />
           </svg>
           <span>Talent Market Scout</span>
-        </div>
+        </a>
 
-        <button className="new-brief" onClick={() => { setView({ kind: "new" }); setRun(null); }}>
+        <button className="new-brief" onClick={() => { window.location.hash = "#/app"; setView({ kind: "new" }); setRun(null); }}>
           New brief
         </button>
 
@@ -86,7 +112,7 @@ export default function App() {
               <li key={s.name}>
                 <button
                   className={view.kind === "sample" && view.name === s.name ? "active" : ""}
-                  onClick={() => openSample(s.name)}
+                  onClick={() => { window.location.hash = `#/app/sample/${encodeURIComponent(s.name)}`; }}
                 >
                   <span className="rail-role">{s.role}</span>
                   <span className="rail-loc">{s.location}</span>
